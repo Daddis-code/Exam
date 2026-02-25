@@ -1,0 +1,168 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Nouvelle Commande{% endblock %}
+
+{% block body %}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="d-flex align-items-center mb-4">
+            <a href="{{ path('app_commande_index') }}" class="btn btn-outline-secondary me-3">
+                <i class="bi bi-arrow-left"></i>
+            </a>
+            <div>
+                <h2 class="fw-bold mb-0"><i class="bi bi-cart-plus me-2 text-primary"></i>Nouvelle Commande</h2>
+                <small class="text-muted">{{ commande.numeroCommande }}</small>
+            </div>
+        </div>
+
+        {{ form_start(form, {attr: {id: 'commande-form', novalidate: 'novalidate'}}) }}
+
+        {# Informations client #}
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-person me-2"></i>Informations client</h5>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        {{ form_label(form.client, 'Nom du client', {label_attr: {class: 'form-label fw-semibold'}}) }}
+                        {{ form_widget(form.client, {attr: {class: 'form-control form-control-lg'}}) }}
+                        {{ form_errors(form.client) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {# Articles / Achats #}
+        <div class="card mb-4">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-bag me-2"></i>Articles commandés</h5>
+                <button type="button" class="btn btn-success btn-sm" id="add-achat">
+                    <i class="bi bi-plus-lg me-1"></i>Ajouter un article
+                </button>
+            </div>
+            <div class="card-body">
+                <div id="achats-container">
+                    {% for achat in form.achats %}
+                        <div class="achat-row d-flex gap-3 align-items-end">
+                            <div class="flex-grow-1">
+                                <label class="form-label fw-semibold">Produit</label>
+                                {{ form_widget(achat.produit) }}
+                                {{ form_errors(achat.produit) }}
+                            </div>
+                            <div style="width: 130px;">
+                                <label class="form-label fw-semibold">Quantité</label>
+                                {{ form_widget(achat.quantite) }}
+                                {{ form_errors(achat.quantite) }}
+                            </div>
+                            <div class="pb-1">
+                                <button type="button" class="btn-remove-achat" title="Supprimer">
+                                    <i class="bi bi-trash3-fill"></i>
+                                </button>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+
+                <div id="empty-achats-warning" class="alert alert-warning mt-3 d-none">
+                    <i class="bi bi-exclamation-triangle me-2"></i>
+                    Vous devez ajouter au moins un article.
+                </div>
+            </div>
+        </div>
+
+        {# Récapitulatif #}
+        <div class="card mb-4 border-success">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold text-muted">Total estimé :</span>
+                    <span class="total-box fs-5">
+                        <i class="bi bi-cash me-2"></i>
+                        Calculé à la validation
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2 justify-content-end">
+            <a href="{{ path('app_commande_index') }}" class="btn btn-outline-secondary btn-lg">
+                <i class="bi bi-x-circle me-2"></i>Annuler
+            </a>
+            <button type="submit" class="btn btn-primary btn-lg">
+                <i class="bi bi-check-circle me-2"></i>Valider la commande
+            </button>
+        </div>
+
+        {{ form_end(form) }}
+    </div>
+</div>
+
+{# Prototype pour ajout dynamique #}
+<div id="achat-prototype"
+     data-prototype="{{ form_widget(form.achats.vars.prototype)|e('html_attr') }}"
+     data-index="{{ form.achats|length }}"
+     style="display:none;">
+</div>
+{% endblock %}
+
+{% block javascripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const container = document.getElementById('achats-container');
+    const protoHolder = document.getElementById('achat-prototype');
+    let index = parseInt(protoHolder.dataset.index);
+
+    function createAchatRow(html) {
+        const div = document.createElement('div');
+        div.classList.add('achat-row', 'd-flex', 'gap-3', 'align-items-end');
+        div.innerHTML = html +
+            `<div class="pb-1">
+                <button type="button" class="btn-remove-achat" title="Supprimer">
+                    <i class="bi bi-trash3-fill"></i>
+                </button>
+            </div>`;
+        return div;
+    }
+
+    document.getElementById('add-achat').addEventListener('click', function () {
+        const proto = protoHolder.dataset.prototype;
+        const newHtml = proto.replace(/__name__/g, index++);
+        const row = createAchatRow(newHtml);
+        container.appendChild(row);
+        bindRemove(row);
+        checkEmpty();
+    });
+
+    function bindRemove(row) {
+        row.querySelector('.btn-remove-achat').addEventListener('click', function () {
+            row.remove();
+            checkEmpty();
+        });
+    }
+
+    // Bind existing remove buttons
+    document.querySelectorAll('.btn-remove-achat').forEach(btn => {
+        btn.addEventListener('click', function () {
+            btn.closest('.achat-row').remove();
+            checkEmpty();
+        });
+    });
+
+    function checkEmpty() {
+        const warning = document.getElementById('empty-achats-warning');
+        const rows = container.querySelectorAll('.achat-row');
+        warning.classList.toggle('d-none', rows.length > 0);
+    }
+
+    // Validation avant soumission
+    document.getElementById('commande-form').addEventListener('submit', function (e) {
+        const rows = container.querySelectorAll('.achat-row');
+        if (rows.length === 0) {
+            e.preventDefault();
+            document.getElementById('empty-achats-warning').classList.remove('d-none');
+            document.getElementById('empty-achats-warning').scrollIntoView({ behavior: 'smooth' });
+        }
+    });
+});
+</script>
+{% endblock %}

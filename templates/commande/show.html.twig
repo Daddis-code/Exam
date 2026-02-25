@@ -1,0 +1,165 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Commande {{ commande.numeroCommande }}{% endblock %}
+
+{% block body %}
+<div class="d-flex align-items-center mb-4">
+    <a href="{{ path('app_commande_index') }}" class="btn btn-outline-secondary me-3">
+        <i class="bi bi-arrow-left"></i>
+    </a>
+    <div class="flex-grow-1">
+        <h2 class="fw-bold mb-0">
+            <i class="bi bi-receipt me-2 text-primary"></i>
+            Commande #{{ commande.numeroCommande }}
+        </h2>
+        <small class="text-muted">{{ commande.dateCommande|date('d/m/Y à H:i') }}</small>
+    </div>
+    {% set statutLabels = {
+        'en_attente': 'En attente',
+        'confirmee': 'Confirmée',
+        'livree': 'Livrée',
+        'annulee': 'Annulée'
+    } %}
+    <span class="badge badge-statut-{{ commande.statut }} fs-6 px-3 py-2">
+        {{ statutLabels[commande.statut] ?? commande.statut }}
+    </span>
+</div>
+
+<div class="row g-4">
+    {# Infos client #}
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-header bg-primary text-white">
+                <h6 class="mb-0"><i class="bi bi-person me-2"></i>Client</h6>
+            </div>
+            <div class="card-body">
+                <p class="fs-5 fw-semibold mb-1">
+                    <i class="bi bi-person-circle me-2 text-primary"></i>{{ commande.client }}
+                </p>
+                <p class="text-muted mb-0 small">
+                    <i class="bi bi-calendar3 me-1"></i>
+                    Commande du {{ commande.dateCommande|date('d/m/Y') }}
+                </p>
+            </div>
+        </div>
+    </div>
+
+    {# Résumé #}
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-header bg-success text-white">
+                <h6 class="mb-0"><i class="bi bi-cash me-2"></i>Résumé</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Articles</span>
+                    <span class="fw-semibold">{{ commande.achats|length }}</span>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Quantité totale</span>
+                    <span class="fw-semibold">
+                        {% set qtyTotal = 0 %}
+                        {% for a in commande.achats %}{% set qtyTotal = qtyTotal + a.quantite %}{% endfor %}
+                        {{ qtyTotal }}
+                    </span>
+                </div>
+                <hr>
+                <div class="d-flex justify-content-between">
+                    <span class="fw-bold fs-5">Total</span>
+                    <span class="fw-bold fs-5 text-success">{{ commande.total|number_format(2, ',', ' ') }} €</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# Changer le statut #}
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-header bg-secondary text-white">
+                <h6 class="mb-0"><i class="bi bi-flag me-2"></i>Changer le statut</h6>
+            </div>
+            <div class="card-body d-flex flex-column gap-2">
+                {% for statutKey, statutLabel in {
+                    'en_attente': 'En attente',
+                    'confirmee': 'Confirmée',
+                    'livree': 'Livrée',
+                    'annulee': 'Annulée'
+                } %}
+                    <form method="post"
+                          action="{{ path('app_commande_statut', {id: commande.id, statut: statutKey}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('statut' ~ commande.id) }}">
+                        <button type="submit"
+                                class="btn w-100 btn-sm {{ commande.statut == statutKey ? 'btn-dark' : 'btn-outline-secondary' }}">
+                            {{ statutLabel }}
+                            {% if commande.statut == statutKey %}
+                                <i class="bi bi-check ms-1"></i>
+                            {% endif %}
+                        </button>
+                    </form>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{# Liste des achats #}
+<div class="card mt-4">
+    <div class="card-header bg-dark text-white">
+        <h5 class="mb-0"><i class="bi bi-bag me-2"></i>Articles commandés</h5>
+    </div>
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Produit</th>
+                    <th>Catégorie</th>
+                    <th class="text-center">Quantité</th>
+                    <th class="text-end">Prix unitaire</th>
+                    <th class="text-end">Sous-total</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for achat in commande.achats %}
+                <tr>
+                    <td>
+                        <strong>{{ achat.produit.nom }}</strong>
+                        {% if achat.produit.description %}
+                            <br><small class="text-muted">{{ achat.produit.description }}</small>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge bg-light text-dark border">
+                            {{ achat.produit.categorie.nom }}
+                        </span>
+                    </td>
+                    <td class="text-center">
+                        <span class="badge bg-primary rounded-pill">{{ achat.quantite }}</span>
+                    </td>
+                    <td class="text-end">{{ achat.prixUnitaire|number_format(2, ',', ' ') }} €</td>
+                    <td class="text-end">
+                        <strong class="text-success">{{ achat.sousTotal|number_format(2, ',', ' ') }} €</strong>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+            <tfoot class="table-light">
+                <tr>
+                    <td colspan="4" class="text-end fw-bold fs-5">Total :</td>
+                    <td class="text-end fw-bold fs-5 text-success">
+                        {{ commande.total|number_format(2, ',', ' ') }} €
+                    </td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+
+<div class="mt-4 d-flex gap-2">
+    <a href="{{ path('app_commande_index') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-2"></i>Retour à la liste
+    </a>
+    <a href="{{ path('app_commande_new') }}" class="btn btn-primary">
+        <i class="bi bi-plus-circle me-2"></i>Nouvelle commande
+    </a>
+</div>
+{% endblock %}
